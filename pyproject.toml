@@ -1,0 +1,22 @@
+[project]
+name = "rlt-hack"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "GlebBondarchuk42",email = "djgleban1147@mail.ru"}
+]
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "psycopg2 (>=2.9.10,<3.0.0)",
+    "redis (>=6.4.0,<7.0.0)",
+    "sqlalchemy (>=2.0.43,<3.0.0)",
+    "uvicorn (>=0.35.0,<0.36.0)",
+    "fastapi (>=0.116.1,<0.117.0)",
+    "setuptools (>=80.9.0,<81.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
