@@ -23,7 +23,7 @@ jobs:
           CR_REPO: rlt-api-back
           GIT_SHA: ${{ github.sha }}
         run: |
-          docker build -t cr.yandex/$CR_REGISTRY/$CR_REPO:$GIT_SHA -t cr.yandex/$CR_REGISTRY/$CR_REPO:latest -f ./api/Dockerfile .
+          docker build -t cr.yandex/$CR_REGISTRY/$CR_REPO:$GIT_SHA -t cr.yandex/$CR_REGISTRY/$CR_REPO:latest -f ./api .
       - name: publish
         env:
           CR_REGISTRY: crpv4gchs0blm8t3r766
