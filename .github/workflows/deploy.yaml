@@ -19,14 +19,14 @@ jobs:
           yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
       - name: build
         env:
-          CR_REGISTRY: crphau3ps7aiuo1aos8o
+          CR_REGISTRY: crpv4gchs0blm8t3r766
           CR_REPO: rlt-api-back
           GIT_SHA: ${{ github.sha }}
         run: |
           docker build -t cr.yandex/$CR_REGISTRY/$CR_REPO:$GIT_SHA -t cr.yandex/$CR_REGISTRY/$CR_REPO:latest -f api/Dockerfile .
       - name: publish
         env:
-          CR_REGISTRY: crphau3ps7aiuo1aos8o
+          CR_REGISTRY: crpv4gchs0blm8t3r766
           CR_REPO: rlt-api-back
           GIT_SHA: ${{ github.sha }}
         run: |
