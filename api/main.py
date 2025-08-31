@@ -3,7 +3,7 @@ from fastapi import FastAPI, HTTPException
 app = FastAPI()
 
 
-@app.get("/health", tags=["debug"])
+@app.get("/api/health")
 def health_check():
     try:
         return True
