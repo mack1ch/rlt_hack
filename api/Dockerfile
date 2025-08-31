@@ -5,14 +5,16 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk add --no-cache \
     build-base \
-    postgresql-client \
+    postgresql-dev \
+    gcc \
+    musl-dev \
     && pip install poetry
 
-COPY ../pyproject.toml ../poetry.lock* ./
+COPY pyproject.toml poetry.lock* ./
 
 RUN poetry config virtualenvs.create false && \
     poetry install --no-root --no-interaction --no-ansi
 
 COPY . .
 
-CMD poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000
+CMD ["poetry", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
