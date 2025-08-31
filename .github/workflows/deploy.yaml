@@ -1,0 +1,39 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '.kube/**'
+
+jobs:
+  build-deploy-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - name: Login to Yandex Cloud Container Registry
+        id: login-cr
+        uses: yc-actions/yc-cr-login@v3
+        with:
+          yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+      - name: build
+        env:
+          CR_REGISTRY: crphau3ps7aiuo1aos8o
+          CR_REPO: rlt-api-back
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          docker build -t cr.yandex/$CR_REGISTRY/$CR_REPO:$GIT_SHA -t cr.yandex/$CR_REGISTRY/$CR_REPO:latest -f api/Dockerfile .
+      - name: publish
+        env:
+          CR_REGISTRY: crphau3ps7aiuo1aos8o
+          CR_REPO: rlt-api-back
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          docker push --all-tags cr.yandex/$CR_REGISTRY/$CR_REPO
+      - name: update k3s containers
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        with:
+          args: rollout restart deployment -n default backend
