@@ -10,7 +10,7 @@ socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # или конкретные домены
+    allow_origins=["localhost:3001"],  # или конкретные домены
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
