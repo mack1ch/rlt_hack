@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException
 
+from api.routers.websocket import websocket_router
+
 app = FastAPI()
 
 
@@ -14,3 +16,5 @@ def health_check():
 @app.get("/hello")
 def hello_world():
     return {"hello": "world"}
+
+app.include_router(websocket_router)
