@@ -1,8 +1,20 @@
+import json
+
+import socketio
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers.websocket import websocket_router
-
+sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 app = FastAPI()
+socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # или конкретные домены
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
@@ -17,4 +29,8 @@ def health_check():
 def hello_world():
     return {"hello": "world"}
 
-app.include_router(websocket_router)
+
+@sio.event
+async def joinRoom(sid, data):
+    print(json.dumps(data))
+    await sio.emit("joined", {"room": "aboba"}, to=sid)
