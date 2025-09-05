@@ -48,6 +48,7 @@ async def join_room(sid, data):
 
 @sio.on("sendMessage")
 async def send_message(sid, data):
+    print(json.dumps(data))
     async with async_session_maker() as session:
         await save_client_chat_message(
             session,
