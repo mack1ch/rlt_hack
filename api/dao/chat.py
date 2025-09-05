@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from collections import defaultdict
 
 from sqlalchemy import Column, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -109,18 +110,39 @@ async def append_text_to_message(
     session.add(chat)
     return True
 
+
 async def get_messages_by_author(session: AsyncSession, author_id: str):
     stmt = select(Chat).where(Chat.user_id == author_id).order_by(Chat.created_at.asc())
     result = await session.execute(stmt)
     messages = result.scalars().all()
-
+    grouped = defaultdict(list)
+    for message in messages:
+        grouped[message.chat_id].append(message)
     return [
         {
-            "id": msg.message_id,
-            "text": msg.message_text,
-            "authorId": msg.user_id,
-            "issueId": msg.chat_id,
-            "createdAt": msg.created_at.isoformat() if isinstance(msg.created_at, datetime) else None,
+            "issueId": chat_id,
+            "authorId": author_id,
+            "messages": [
+                {
+                    "text": message.message_text,
+                    "id": message.message_id,
+                    "documents": [],
+                    "createdAt": message.created_at.isoformat(),
+                    "issueId": message.chat_id,
+                    "authorId": message.user_id,
+                    "role": message.message_sender,
+                } for message in messages
+            ]
         }
-        for msg in messages
+        for chat_id, messages in grouped.items()
     ]
+    # return [
+    #     {
+    #         "id": msg.message_id,
+    #         "text": msg.message_text,
+    #         "authorId": msg.user_id,
+    #         "issueId": msg.chat_id,
+    #         "createdAt": msg.created_at.isoformat() if isinstance(msg.created_at, datetime) else None,
+    #     }
+    #     for msg in messages
+    # ]
