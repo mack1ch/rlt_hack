@@ -79,7 +79,7 @@ async def send_message(sid, data):
             await sio.emit(
                 "messageTextPart",
                 {
-                    "textPart": i,
+                    "text": i,
                     "id": message_id,
                     "documents": [],
                     "createdAt": created_at,
