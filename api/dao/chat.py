@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dao.Base import Base
+from api.dao.assistantRequest import get_active_assistant_requests
 
 
 class Chat(Base):
@@ -28,23 +29,26 @@ async def is_chat_exists(session: AsyncSession, user_id: str, chat_id: str) -> b
     return chat is not None
 
 
-async def save_client_chat_message(
+async def save_chat_message(
         session: AsyncSession,
         user_id: str,
         chat_id: str,
         message_id: str,
         message_text: str,
+        role: str,
 ):
+    created_at = datetime.utcnow()
     chat = Chat(
         user_id=user_id,
         chat_id=chat_id,
         message_id=message_id,
         message_text=message_text,
         message_type="question",
-        message_sender="user",
-        created_at=datetime.utcnow()
+        message_sender=role,
+        created_at=created_at,
     )
     session.add(chat)
+    return created_at.isoformat()
 
 
 async def save_bot_chat_message(
@@ -136,13 +140,3 @@ async def get_messages_by_author(session: AsyncSession, author_id: str):
         }
         for chat_id, messages in grouped.items()
     ]
-    # return [
-    #     {
-    #         "id": msg.message_id,
-    #         "text": msg.message_text,
-    #         "authorId": msg.user_id,
-    #         "issueId": msg.chat_id,
-    #         "createdAt": msg.created_at.isoformat() if isinstance(msg.created_at, datetime) else None,
-    #     }
-    #     for msg in messages
-    # ]
