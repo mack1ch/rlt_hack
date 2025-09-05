@@ -59,7 +59,7 @@ async def save_bot_chat_message(
         message_id=new_message_id,
         message_text="",
         message_type="answer",
-        message_sender="ai",
+        message_sender="AI",
         created_at=datetime.utcnow()
     )
     session.add(chat)
@@ -79,7 +79,7 @@ async def get_message_created_at(
     )
     result = await session.execute(stmt)
     created_at = result.scalar_one_or_none()
-    return created_at.strftime("%Y-%m-%d %H:%M:%S") if created_at else None
+    return created_at.isoformat() if created_at else None
 
 
 async def append_text_to_message(

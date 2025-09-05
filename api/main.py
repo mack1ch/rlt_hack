@@ -69,12 +69,22 @@ async def send_message(sid, data):
             await localSession.commit()
         for i in split_string_randomly(data['text']):
             await sleep(uniform(0.2, 1.0))
+            created_at = await get_message_created_at(
+                localSession,
+                user_id=data['authorId'],
+                chat_id=data['issueId'],
+                message_id=message_id,
+            ),
             await sio.emit(
                 "messageTextPart",
                 {
                     "textPart": i,
-                    "messageId": message_id,
-
+                    "id": message_id,
+                    "documents": [],
+                    "createdAt": created_at,
+                    "issueId": data['issueId'],
+                    "authorId": data['authorId'],
+                    "role": "AI"
                 },
                 room=data['authorId'],
             )
@@ -87,25 +97,25 @@ async def send_message(sid, data):
                     new_text=i,
                 )
                 await localSession.commit()
-        async with async_session_maker() as localSession:
-            await sio.emit(
-                'receiveMessage',
-                {
-                    'id': message_id,
-                    'text': data['text'],
-                    'authorId': data['authorId'],
-                    'issueId': data['issueId'],
-                    'createdAt': await get_message_created_at(
-                        localSession,
-                        user_id=data['authorId'],
-                        chat_id=data['issueId'],
-                        message_id=message_id,
-                    ),
-                    'documents': []
-                },
-                room=data['authorId'],
-            )
-            await localSession.commit()
+        # async with async_session_maker() as localSession:
+        #     await sio.emit(
+        #         'receiveMessage',
+        #         {
+        #             'id': message_id,
+        #             'text': data['text'],
+        #             'authorId': data['authorId'],
+        #             'issueId': data['issueId'],
+        #             'createdAt': await get_message_created_at(
+        #                 localSession,
+        #                 user_id=data['authorId'],
+        #                 chat_id=data['issueId'],
+        #                 message_id=message_id,
+        #             ),
+        #             'documents': []
+        #         },
+        #         room=data['authorId'],
+        #     )
+        #     await localSession.commit()
 
     asyncio.create_task(sendMessageParts())
 
