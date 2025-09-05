@@ -19,7 +19,7 @@ socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3001", "http://localhost"],
+    allow_origins=["http://localhost:3001", "http://localhost", "*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -43,7 +43,7 @@ def hello_world():
 async def join_room(sid, data):
     print('joinRoom', json.dumps(data))
     user_id = data[0]
-    await sid.enter_room(user_id)
+    await sio.enter_room(sid, user_id)
 
 
 @sio.on("sendMessage")
@@ -56,6 +56,7 @@ async def send_message(sid, data):
             message_id=data['messageId'],
             message_text=data['text'],
         )
+        await session.commit()
 
     async def sendMessageParts():
         message_id = None
@@ -108,8 +109,8 @@ async def send_message(sid, data):
 
     asyncio.create_task(sendMessageParts())
 
+
 @app.get("/issues")
 async def get_issues(authorId: str = Query(description="ID автора")):
     async with async_session_maker() as session:
         return await get_messages_by_author(session, authorId)
-

@@ -12,7 +12,7 @@ class Chat(Base):
     __tablename__ = 'chat'
     user_id = Column(String, primary_key=True)
     chat_id = Column(String, primary_key=True)
-    message_id = Column(String)
+    message_id = Column(String, primary_key=True)
     message_type = Column(String)
     message_sender = Column(String)
     message_text = Column(String)
@@ -52,6 +52,7 @@ async def save_bot_chat_message(
         chat_id: str
 ) -> str:
     new_message_id = str(uuid.uuid4())
+    print(new_message_id)
     chat = Chat(
         user_id=user_id,
         chat_id=chat_id,
