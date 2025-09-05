@@ -82,7 +82,7 @@ async def send_message(sid, data):
                     "text": i,
                     "id": message_id,
                     "documents": [],
-                    "createdAt": created_at,
+                    "createdAt": created_at[-1],
                     "issueId": data['issueId'],
                     "authorId": data['authorId'],
                     "role": "AI"
