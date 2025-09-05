@@ -79,7 +79,7 @@ async def get_message_created_at(
     )
     result = await session.execute(stmt)
     created_at = result.scalar_one_or_none()
-    return created_at.isoformat() if created_at else None
+    return str(created_at.isoformat()) if created_at else None
 
 
 async def append_text_to_message(
