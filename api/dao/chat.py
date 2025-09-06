@@ -1,7 +1,7 @@
 import uuid
 from collections import defaultdict
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
 from sqlalchemy import Column, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -21,6 +21,8 @@ class Chat(Base):
     message_text = Column(String)
     attached_documents = Column(JSONB)
     created_at = Column(DateTime)
+    question_cluster = Column(String)
+    user_reaction = Column(String)
 
 
 async def is_chat_exists(session: AsyncSession, user_id: str, chat_id: str) -> bool:
@@ -93,8 +95,9 @@ async def append_to_message(
         user_id: str,
         chat_id: str,
         message_id: str,
-        new_text: str,
+        new_text: str = None,
         documents: Any = None,
+        question_cluster: str = None,
 ) -> bool:
     stmt = select(Chat).where(
         Chat.user_id == user_id,
@@ -112,11 +115,14 @@ async def append_to_message(
     if documents is not None:
         chat.attached_documents = documents
 
-    # Добавляем новый текст
-    if chat.message_text:
-        chat.message_text += new_text
-    else:
-        chat.message_text = new_text
+    if question_cluster is not None:
+        chat.question_cluster = question_cluster
+
+    if new_text is not None:
+        if chat.message_text:
+            chat.message_text += new_text
+        else:
+            chat.message_text = new_text
 
     session.add(chat)
     return True
@@ -181,3 +187,19 @@ async def get_message_by_chat_and_author(
     stmt = select(Chat).where(Chat.user_id == author_id, Chat.chat_id == chat_id).order_by(Chat.created_at.asc())
     result = await session.execute(stmt)
     return format_chat_messages(result.scalars().all(), author_id)[-1]
+
+
+async def update_user_reaction(
+        session: AsyncSession,
+        user_id: str,
+        chat_id: str,
+        message_id: str,
+        user_reaction: Optional[str],
+):
+    request = select(Chat).where(Chat.user_id == user_id, Chat.chat_id == chat_id, Chat.message_id == message_id)
+    result = await session.execute(request)
+    chat = result.scalar_one_or_none()
+    if chat is None:
+        return False
+    chat.user_reaction = user_reaction
+    session.add(chat)

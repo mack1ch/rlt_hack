@@ -9,8 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.dao.assistantRequest import add_assistant_request, get_active_assistant_requests, delete_assistant_request
 from api.dao.chat import save_bot_chat_message, append_to_message, \
     get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author, \
-    append_document_to_message
+    append_document_to_message, update_user_reaction
 from api.dao.engine import async_session_maker
+from api.dto.MessageRateDto import MessageRateDto
 
 sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 app = FastAPI()
@@ -117,6 +118,7 @@ async def send_message(sid, data):
                 )
             )
             is_documents_sent = False
+            is_cluster_saved = False
             async for message in ws:
                 try:
                     print(message)
@@ -143,6 +145,18 @@ async def send_message(sid, data):
                                     "role": "AI",
                                 },
                                 room=data['authorId'],
+                            )
+                            await localSession.commit()
+                        pass
+                    if not is_cluster_saved:
+                        is_cluster_saved = True
+                        async with async_session_maker() as localSession:
+                            await append_to_message(
+                                localSession,
+                                user_id=data['authorId'],
+                                chat_id=data['issueId'],
+                                message_id=data['messageId'],
+                                question_cluster=ai_answer['metadata']['cluster'],
                             )
                             await localSession.commit()
                         pass
@@ -236,4 +250,19 @@ async def add_new_assistant_request(
 ):
     with async_session_maker() as session:
         await delete_assistant_request(session, authorId, issueId)
+        await session.commit()
+
+
+@app.post("/message/rate")
+async def rate_message(
+        body: MessageRateDto
+):
+    async with async_session_maker() as session:
+        await update_user_reaction(
+            session,
+            body.authorId,
+            body.issueId,
+            body.messageId,
+            body.userReaction,
+        )
         await session.commit()
