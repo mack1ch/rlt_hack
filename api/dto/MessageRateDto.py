@@ -7,4 +7,4 @@ class MessageRateDto(BaseModel):
     messageId: str
     issueId: str
     authorId: str
-    userReaction: Optional[str]
+    userReaction: Optional[str] = None
