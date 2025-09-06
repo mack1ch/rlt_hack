@@ -22,7 +22,7 @@ socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3001", "http://localhost", "https://helper-modal-frontend.vercel.app/"],
+    allow_origins=["http://localhost:3001", "http://localhost", "https://helper-modal-frontend.vercel.app/", "*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -84,10 +84,22 @@ async def send_message(sid, data):
                 chat_id=data['issueId'],
             )
             await localSession.commit()
-            with websockets.connect("ws://188.225.34.42:8881/chat_stream") as ws:
+            async with websockets.connect("ws://188.225.34.42:8881/chat_stream") as ws:
+                await ws.send(
+                    json.dumps(
+                        {
+                            "question": data['text'],
+                            "is_short": False,
+                        }
+                    )
+                )
+                print("sended")
                 async for message in ws:
                     try:
+                        print(message)
                         ai_answer = json.loads(message)
+                        if ai_answer['event'] == '[END]':
+                            break
                         ai_created_at = await get_message_created_at(
                             localSession,
                             user_id=data['authorId'],
@@ -97,13 +109,13 @@ async def send_message(sid, data):
                         await sio.emit(
                             "messageTextPart",
                             {
-                                "text": i,
+                                "text": ai_answer["event"],
                                 "id": message_id,
                                 "documents": [],
-                                "createdAt": created_at[-1],
+                                "createdAt": ai_created_at[-1],
                                 "issueId": data['issueId'],
                                 "authorId": data['authorId'],
-                                "role": "AI"
+                                "role": "AI",
                             },
                             room=data['authorId'],
                         )
@@ -118,37 +130,6 @@ async def send_message(sid, data):
                             await localSession.commit()
                     except json.JSONDecodeError:
                         print(f"json parse error: {message}")
-        # for i in split_string_randomly(data['text']):
-        #     await sleep(uniform(0.2, 1.0))
-        #     created_at = await get_message_created_at(
-        #         localSession,
-        #         user_id=data['authorId'],
-        #         chat_id=data['issueId'],
-        #         message_id=message_id,
-        #     ),
-        #     await sio.emit(
-        #         "messageTextPart",
-        #         {
-        #             "text": i,
-        #             "id": message_id,
-        #             "documents": [],
-        #             "createdAt": created_at[-1],
-        #             "issueId": data['issueId'],
-        #             "authorId": data['authorId'],
-        #             "role": "AI"
-        #         },
-        #         room=data['authorId'],
-        #     )
-        #     async with async_session_maker() as localSession:
-        #         await append_text_to_message(
-        #             localSession,
-        #             user_id=data['authorId'],
-        #             chat_id=data['issueId'],
-        #             message_id=message_id,
-        #             new_text=i,
-        #         )
-        #         await localSession.commit()
-
     asyncio.create_task(sendMessageParts())
 
 
