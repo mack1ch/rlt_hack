@@ -1,7 +1,7 @@
 import uuid
 from collections import defaultdict
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Optional, List, Dict
 
 from sqlalchemy import Column, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
