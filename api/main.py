@@ -21,7 +21,8 @@ socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3001", "http://localhost", "https://helper-modal-frontend.vercel.app/", "http://localhost:3000"],
+    allow_origins=["http://localhost:3001", "http://localhost", "https://helper-modal-frontend.vercel.app/",
+                   "http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -188,7 +189,7 @@ async def add_and_ping_assistant_request(chat_id, user_id):
         await session.commit()
 
 
-async def ping_assistant_required(chat_id, user_id, to=None, room=None):
+async def ping_assistant_required(user_id, chat_id, to=None, room=None):
     await sio.emit(
         'getIssue',
         {'authorId': user_id, 'issueId': chat_id},
