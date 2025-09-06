@@ -165,6 +165,7 @@ def format_chat_messages(messages, author_id: str):
                     "authorId": message.user_id,
                     "role": message.message_sender,
                     "documents": message.attached_documents,
+                    "userReaction": message.user_reaction,
                 } for message in messages
             ],
         }
