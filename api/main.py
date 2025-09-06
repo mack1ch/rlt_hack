@@ -5,6 +5,8 @@ from asyncio import sleep
 from random import uniform
 
 import socketio
+import websockets
+from exceptiongroup import catch
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -59,61 +61,95 @@ async def send_message(sid, data):
             role=data['role'],
         )
         await session.commit()
-        await sio.emit(
-            "messageTextPart",
-            {
-                "text": data['text'],
-                "id": data['messageId'],
-                "documents": [],
-                "createdAt": created_at,
-                "issueId": data['issueId'],
-                "authorId": data['authorId'],
-                "role": data['role']
-            },
-            room=data['authorId'],
-        )
+    await sio.emit(
+        "messageTextPart",
+        {
+            "text": data['text'],
+            "id": data['messageId'],
+            "documents": [],
+            "createdAt": created_at,
+            "issueId": data['issueId'],
+            "authorId": data['authorId'],
+            "role": data['role']
+        },
+        room=data['authorId'],
+    )
 
-        async def sendMessageParts():
-            message_id = None
-            async with async_session_maker() as localSession:
-                message_id = await save_bot_chat_message(
-                    localSession,
-                    user_id=data['authorId'],
-                    chat_id=data['issueId'],
-                )
-                await localSession.commit()
-            for i in split_string_randomly(data['text']):
-                await sleep(uniform(0.2, 1.0))
-                created_at = await get_message_created_at(
-                    localSession,
-                    user_id=data['authorId'],
-                    chat_id=data['issueId'],
-                    message_id=message_id,
-                ),
-                await sio.emit(
-                    "messageTextPart",
-                    {
-                        "text": i,
-                        "id": message_id,
-                        "documents": [],
-                        "createdAt": created_at[-1],
-                        "issueId": data['issueId'],
-                        "authorId": data['authorId'],
-                        "role": "AI"
-                    },
-                    room=data['authorId'],
-                )
-                async with async_session_maker() as localSession:
-                    await append_text_to_message(
-                        localSession,
-                        user_id=data['authorId'],
-                        chat_id=data['issueId'],
-                        message_id=message_id,
-                        new_text=i,
-                    )
-                    await localSession.commit()
+    async def sendMessageParts():
+        message_id = None
+        async with async_session_maker() as localSession:
+            message_id = await save_bot_chat_message(
+                localSession,
+                user_id=data['authorId'],
+                chat_id=data['issueId'],
+            )
+            await localSession.commit()
+            with websockets.connect("ws://188.225.34.42:8881/chat_stream") as ws:
+                async for message in ws:
+                    try:
+                        ai_answer = json.loads(message)
+                        ai_created_at = await get_message_created_at(
+                            localSession,
+                            user_id=data['authorId'],
+                            chat_id=data['issueId'],
+                            message_id=message_id,
+                        ),
+                        await sio.emit(
+                            "messageTextPart",
+                            {
+                                "text": i,
+                                "id": message_id,
+                                "documents": [],
+                                "createdAt": created_at[-1],
+                                "issueId": data['issueId'],
+                                "authorId": data['authorId'],
+                                "role": "AI"
+                            },
+                            room=data['authorId'],
+                        )
+                        async with async_session_maker() as localSession:
+                            await append_text_to_message(
+                                localSession,
+                                user_id=data['authorId'],
+                                chat_id=data['issueId'],
+                                message_id=message_id,
+                                new_text=ai_answer['event'],
+                            )
+                            await localSession.commit()
+                    except json.JSONDecodeError:
+                        print(f"json parse error: {message}")
+        # for i in split_string_randomly(data['text']):
+        #     await sleep(uniform(0.2, 1.0))
+        #     created_at = await get_message_created_at(
+        #         localSession,
+        #         user_id=data['authorId'],
+        #         chat_id=data['issueId'],
+        #         message_id=message_id,
+        #     ),
+        #     await sio.emit(
+        #         "messageTextPart",
+        #         {
+        #             "text": i,
+        #             "id": message_id,
+        #             "documents": [],
+        #             "createdAt": created_at[-1],
+        #             "issueId": data['issueId'],
+        #             "authorId": data['authorId'],
+        #             "role": "AI"
+        #         },
+        #         room=data['authorId'],
+        #     )
+        #     async with async_session_maker() as localSession:
+        #         await append_text_to_message(
+        #             localSession,
+        #             user_id=data['authorId'],
+        #             chat_id=data['issueId'],
+        #             message_id=message_id,
+        #             new_text=i,
+        #         )
+        #         await localSession.commit()
 
-        asyncio.create_task(sendMessageParts())
+    asyncio.create_task(sendMessageParts())
 
 
 @app.get("/issues")
