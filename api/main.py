@@ -56,7 +56,7 @@ async def leave_room(sid, data):
 
 
 @sio.on("joinRoomSupport")
-async def join_room_assistant(sid, data):
+async def join_room_assistant(sid):
     print("assistant join")
     await sio.enter_room(sid, 'support')
     async with async_session_maker() as session:
