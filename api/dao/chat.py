@@ -1,6 +1,6 @@
 import uuid
-from datetime import datetime
 from collections import defaultdict
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Column, String, DateTime, select
@@ -8,7 +8,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dao.Base import Base
-from api.dao.assistantRequest import get_active_assistant_requests
 from api.utils.convert_documents_from_ai_message import convert_documents_from_ai_message
 
 
@@ -108,8 +107,10 @@ async def append_to_message(
     if chat is None:
         return False
 
+    print("documents", documents, documents is not None)
+
     if documents is not None:
-        chat.documents = documents
+        chat.attached_documents = documents
 
     # Добавляем новый текст
     if chat.message_text:
@@ -129,6 +130,7 @@ async def append_document_to_message(
         ai_message: Any
 ):
     converted_documents = convert_documents_from_ai_message(ai_message)
+    print(converted_documents)
     await append_to_message(
         session,
         user_id,
@@ -152,13 +154,13 @@ def format_chat_messages(messages, author_id: str):
                 {
                     "text": message.message_text,
                     "id": message.message_id,
-                    "documents": [],
                     "createdAt": message.created_at.isoformat(),
                     "issueId": message.chat_id,
                     "authorId": message.user_id,
                     "role": message.message_sender,
+                    "documents": message.attached_documents,
                 } for message in messages
-            ]
+            ],
         }
         for chat_id, messages in grouped.items()
     ]

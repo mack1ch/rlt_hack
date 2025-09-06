@@ -1,8 +1,5 @@
 import asyncio
 import json
-import uuid
-from asyncio import sleep
-from random import uniform
 
 import socketio
 import websockets
@@ -14,7 +11,6 @@ from api.dao.chat import save_bot_chat_message, append_to_message, \
     get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author, \
     append_document_to_message
 from api.dao.engine import async_session_maker
-from api.utils.split import split_string_randomly
 
 sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 app = FastAPI()
@@ -104,6 +100,12 @@ async def send_message(sid, data):
                 user_id=data['authorId'],
                 chat_id=data['issueId'],
             )
+            ai_created_at = await get_message_created_at(
+                localSession,
+                user_id=data['authorId'],
+                chat_id=data['issueId'],
+                message_id=message_id,
+            )
             await localSession.commit()
         async with websockets.connect("ws://188.225.34.42:8881/chat_stream") as ws:
             await ws.send(
@@ -121,12 +123,6 @@ async def send_message(sid, data):
                     ai_answer = json.loads(message)
                     if not is_documents_sent:
                         is_documents_sent = True
-                        ai_created_at = await get_message_created_at(
-                            localSession,
-                            user_id=data['authorId'],
-                            chat_id=data['issueId'],
-                            message_id=message_id,
-                        ),
                         async with async_session_maker() as localSession:
                             documents = await append_document_to_message(
                                 localSession,
@@ -157,12 +153,6 @@ async def send_message(sid, data):
                             user_id=data['authorId'],
                             chat_id=data['issueId'],
                         )
-                    ai_created_at = await get_message_created_at(
-                        localSession,
-                        user_id=data['authorId'],
-                        chat_id=data['issueId'],
-                        message_id=message_id,
-                    ),
                     await sio.emit(
                         "messageTextPart",
                         {
@@ -187,7 +177,6 @@ async def send_message(sid, data):
                         await localSession.commit()
                 except json.JSONDecodeError:
                     print(f"json parse error: {message}")
-
     if 'user' == data['role']:
         asyncio.create_task(sendMessageParts())
 
