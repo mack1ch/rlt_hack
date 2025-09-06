@@ -48,6 +48,13 @@ async def get_question_stats(session: AsyncSession) -> Dict[str, List[Dict[str, 
         .alias("first_answer")
     )
 
+    ar_count = func.count(ar.chat_id)
+    cluster_questions = func.count(q.message_id)
+    correct_pct = func.coalesce(
+        100.0 * ar_count / func.nullif(cluster_questions, 0),
+        0.0,
+    )
+
     stmt = (
         select(
             q.question_cluster.label("type"),
@@ -57,8 +64,7 @@ async def get_question_stats(session: AsyncSession) -> Dict[str, List[Dict[str, 
                 func.avg(func.length(func.coalesce(first_answer_lateral.c.message_text, ""))),
                 0,
             ).label("avgAnswerLength"),
-
-            func.coalesce(func.count(ar.chat_id), 0).label("correctPct"),
+            correct_pct.label("correctPct"),
         )
         .select_from(q)
         .join(first_answer_lateral, true(), isouter=True)
