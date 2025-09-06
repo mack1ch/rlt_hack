@@ -6,7 +6,7 @@ import websockets
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.dao.assistantRequest import add_assistant_request, get_active_assistant_requests
+from api.dao.assistantRequest import add_assistant_request, get_active_assistant_requests, delete_assistant_request
 from api.dao.chat import save_bot_chat_message, append_to_message, \
     get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author, \
     append_document_to_message
@@ -177,6 +177,7 @@ async def send_message(sid, data):
                         await localSession.commit()
                 except json.JSONDecodeError:
                     print(f"json parse error: {message}")
+
     if 'user' == data['role']:
         asyncio.create_task(sendMessageParts())
 
@@ -226,3 +227,13 @@ async def chat_history(
 ):
     async with async_session_maker() as session:
         return await get_message_by_chat_and_author(session, authorId, issueId)
+
+
+@app.get("/delete_assistant_request")
+async def add_new_assistant_request(
+        authorId: str = Query(description="ID автора"),
+        issueId: str = Query(description="Id вопроса")
+):
+    with async_session_maker() as session:
+        await delete_assistant_request(session, authorId, issueId)
+        await session.commit()
