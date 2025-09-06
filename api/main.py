@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.dao.assistantRequest import add_assistant_request, get_active_assistant_requests, delete_assistant_request
 from api.dao.chat import save_bot_chat_message, append_to_message, \
     get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author, \
-    append_document_to_message, update_user_reaction
+    append_document_to_message, update_user_reaction, get_question_stats
 from api.dao.engine import async_session_maker
 from api.dto.MessageRateDto import MessageRateDto
 
@@ -266,3 +266,9 @@ async def rate_message(
             body.userReaction,
         )
         await session.commit()
+
+@app.get("/clusters_statistic")
+async def clusters_statistic():
+    async with async_session_maker() as session:
+        stats = await get_question_stats(session)
+    return stats

@@ -6,9 +6,11 @@ from typing import Any, Optional
 from sqlalchemy import Column, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import Column, String, DateTime, select, func, case, and_
 
 from api.dao.Base import Base
 from api.utils.convert_documents_from_ai_message import convert_documents_from_ai_message
+from api.dao.assistantRequest import AssistantRequest
 
 
 class Chat(Base):
@@ -23,6 +25,60 @@ class Chat(Base):
     created_at = Column(DateTime)
     question_cluster = Column(String)
     user_reaction = Column(String)
+
+
+async def get_question_stats(session: AsyncSession) -> List[Dict[str, Any]]:
+    c = Chat
+    a = AssistantRequest
+
+    # LEFT JOIN assistant_request по (user_id, chat_id)
+    join_stmt = c.__table__.outerjoin(
+        a.__table__,
+        and_(c.user_id == a.user_id, c.chat_id == a.chat_id)
+    )
+
+    mentions_count = func.count()
+    avg_answer_len = func.avg(
+        case(
+            (c.message_type == 'answer', func.length(func.coalesce(c.message_text, ''))),
+            else_=None
+        )
+    )
+    correct_count = func.sum(
+        case(
+            (and_(c.message_type == 'answer', a.chat_id.is_(None)), 1),
+            else_=0
+        )
+    )
+
+    stmt = (
+        select(
+            c.question_cluster.label("type"),
+            mentions_count.label("mentionsCount"),
+            func.coalesce(avg_answer_len, 0).label("avgAnswerLength"),
+            func.coalesce(correct_count, 0).label("correctPct"),
+        )
+        .select_from(join_stmt)
+        .where(c.question_cluster.isnot(None))
+        .group_by(c.question_cluster)
+        .order_by(c.question_cluster.asc())
+    )
+
+    result = await session.execute(stmt)
+    rows = result.mappings().all()
+
+    return {
+        "items":
+            [
+            {
+                "type": r["type"],
+                "mentionsCount": int(r["mentionsCount"]) if r["mentionsCount"] is not None else 0,
+                "avgAnswerLength": float(r["avgAnswerLength"]) if r["avgAnswerLength"] is not None else 0.0,
+                "correctPct": int(r["correctPct"]) if r["correctPct"] is not None else 0,
+            }
+            for r in rows
+            ]
+    }
 
 
 async def is_chat_exists(session: AsyncSession, user_id: str, chat_id: str) -> bool:
