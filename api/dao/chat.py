@@ -7,6 +7,7 @@ from sqlalchemy import Column, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import Column, String, DateTime, select, func, case, and_
+from sqlalchemy.orm import aliased
 
 from api.dao.Base import Base
 from api.utils.convert_documents_from_ai_message import convert_documents_from_ai_message
