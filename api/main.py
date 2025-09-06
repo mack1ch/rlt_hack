@@ -6,7 +6,6 @@ from random import uniform
 
 import socketio
 import websockets
-from exceptiongroup import catch
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
