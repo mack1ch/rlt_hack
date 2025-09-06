@@ -181,7 +181,6 @@ async def add_and_ping_assistant_request(chat_id, user_id):
             chat_id,
         )
         await ping_assistant_required(
-            session,
             user_id,
             chat_id,
             room='support'
