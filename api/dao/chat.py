@@ -115,10 +115,7 @@ async def append_text_to_message(
     return True
 
 
-async def get_messages_by_author(session: AsyncSession, author_id: str):
-    stmt = select(Chat).where(Chat.user_id == author_id).order_by(Chat.created_at.asc())
-    result = await session.execute(stmt)
-    messages = result.scalars().all()
+def format_chat_messages(messages, author_id: str):
     grouped = defaultdict(list)
     for message in messages:
         grouped[message.chat_id].append(message)
@@ -140,3 +137,20 @@ async def get_messages_by_author(session: AsyncSession, author_id: str):
         }
         for chat_id, messages in grouped.items()
     ]
+
+
+async def get_messages_by_author(session: AsyncSession, author_id: str):
+    stmt = select(Chat).where(Chat.user_id == author_id).order_by(Chat.created_at.asc())
+    result = await session.execute(stmt)
+    messages = result.scalars().all()
+    return format_chat_messages(messages, author_id)
+
+
+async def get_message_by_chat_and_author(
+        session: AsyncSession,
+        author_id: str,
+        chat_id: str,
+):
+    stmt = select(Chat).where(Chat.user_id == author_id, Chat.chat_id == chat_id).order_by(Chat.created_at.asc())
+    result = await session.execute(stmt)
+    return format_chat_messages(result.scalars().all(), author_id)[-1]

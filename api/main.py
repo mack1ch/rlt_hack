@@ -9,9 +9,9 @@ import websockets
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.dao.assistantRequest import add_assistant_request
+from api.dao.assistantRequest import add_assistant_request, get_active_assistant_requests
 from api.dao.chat import save_bot_chat_message, append_text_to_message, \
-    get_message_created_at, get_messages_by_author, save_chat_message
+    get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author
 from api.dao.engine import async_session_maker
 from api.utils.split import split_string_randomly
 
@@ -46,6 +46,26 @@ async def join_room(sid, data):
     print('joinRoom', json.dumps(data))
     user_id = data[0]
     await sio.enter_room(sid, user_id)
+
+
+@sio.on("leaveRoom")
+async def leave_room(sid, data):
+    print('leaveRoom', json.dumps(data))
+    user_id = data[0]
+    await sio.leave_room(sid, user_id)
+
+
+@sio.on("joinRoomSupport")
+async def join_room_assistant(sid, data):
+    print("assistant join")
+    await sio.enter_room(sid, 'support')
+    async with async_session_maker() as session:
+        for assistant_request in await get_active_assistant_requests(session):
+            await ping_assistant_required(
+                assistant_request.user_id,
+                assistant_request.chat_id,
+                to=sid,
+            )
 
 
 @sio.on("sendMessage")
@@ -99,6 +119,11 @@ async def send_message(sid, data):
                         ai_answer = json.loads(message)
                         if ai_answer['event'] == '[END]':
                             break
+                        if ai_answer['event'] == '[OPERATOR]':
+                            await add_and_ping_assistant_request(
+                                user_id=data['authorId'],
+                                chat_id=data['issueId'],
+                            )
                         ai_created_at = await get_message_created_at(
                             localSession,
                             user_id=data['authorId'],
@@ -129,6 +154,7 @@ async def send_message(sid, data):
                             await localSession.commit()
                     except json.JSONDecodeError:
                         print(f"json parse error: {message}")
+
     asyncio.create_task(sendMessageParts())
 
 
@@ -143,15 +169,38 @@ async def add_new_assistant_request(
         authorId: str = Query(description="ID автора"),
         issueId: str = Query(description="Id вопроса")
 ):
+    await add_and_ping_assistant_request(chat_id=issueId, user_id=authorId)
+
+
+async def add_and_ping_assistant_request(chat_id, user_id):
     async with async_session_maker() as session:
         await add_assistant_request(
             session,
-            authorId,
-            issueId
+            user_id,
+            chat_id,
         )
+        await ping_assistant_required(
+            session,
+            user_id,
+            chat_id,
+            room='support'
+        )
+        await session.commit()
 
 
-@app.get("/get_assistant_request")
-async def get_assistant_requests():
+async def ping_assistant_required(chat_id, user_id, to=None, room=None):
+    await sio.emit(
+        'getIssue',
+        {'authorId': user_id, 'issueId': chat_id},
+        to=to,
+        room=room,
+    )
+
+
+@app.get("/chat_history")
+async def chat_history(
+        authorId: str = Query(description="ID автора"),
+        issueId: str = Query(description="Id вопроса")
+):
     async with async_session_maker() as session:
-        return await get_messages_by_author(session, None)
+        return await get_message_by_chat_and_author(session, authorId, issueId)
