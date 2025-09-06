@@ -89,7 +89,7 @@ async def send_message(sid, data):
             "createdAt": created_at,
             "issueId": data['issueId'],
             "authorId": data['authorId'],
-            "role": data['role']
+            "role": data['role'],
         },
         room=data['authorId'],
     )
@@ -155,7 +155,8 @@ async def send_message(sid, data):
                     except json.JSONDecodeError:
                         print(f"json parse error: {message}")
 
-    asyncio.create_task(sendMessageParts())
+    if 'user' == data['role']:
+        asyncio.create_task(sendMessageParts())
 
 
 @app.get("/issues")
