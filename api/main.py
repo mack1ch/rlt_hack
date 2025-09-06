@@ -109,7 +109,7 @@ async def send_message(sid, data):
                     json.dumps(
                         {
                             "question": data['text'],
-                            "is_short": False,
+                            "is_short": data['isShortAnswer'],
                         }
                     )
                 )
