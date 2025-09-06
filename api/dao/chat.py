@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from collections import defaultdict
+from typing import Any
 
 from sqlalchemy import Column, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dao.Base import Base
 from api.dao.assistantRequest import get_active_assistant_requests
+from api.utils.convert_documents_from_ai_message import convert_documents_from_ai_message
 
 
 class Chat(Base):
@@ -87,12 +89,13 @@ async def get_message_created_at(
     return str(created_at.isoformat()) if created_at else None
 
 
-async def append_text_to_message(
+async def append_to_message(
         session: AsyncSession,
         user_id: str,
         chat_id: str,
         message_id: str,
-        new_text: str
+        new_text: str,
+        documents: Any = None,
 ) -> bool:
     stmt = select(Chat).where(
         Chat.user_id == user_id,
@@ -105,6 +108,9 @@ async def append_text_to_message(
     if chat is None:
         return False
 
+    if documents is not None:
+        chat.documents = documents
+
     # Добавляем новый текст
     if chat.message_text:
         chat.message_text += new_text
@@ -113,6 +119,25 @@ async def append_text_to_message(
 
     session.add(chat)
     return True
+
+
+async def append_document_to_message(
+        session: AsyncSession,
+        user_id: str,
+        chat_id: str,
+        message_id: str,
+        ai_message: Any
+):
+    converted_documents = convert_documents_from_ai_message(ai_message)
+    await append_to_message(
+        session,
+        user_id,
+        chat_id,
+        message_id,
+        "",
+        converted_documents,
+    )
+    return converted_documents
 
 
 def format_chat_messages(messages, author_id: str):

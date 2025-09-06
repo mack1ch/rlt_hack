@@ -10,8 +10,9 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.dao.assistantRequest import add_assistant_request, get_active_assistant_requests
-from api.dao.chat import save_bot_chat_message, append_text_to_message, \
-    get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author
+from api.dao.chat import save_bot_chat_message, append_to_message, \
+    get_message_created_at, get_messages_by_author, save_chat_message, get_message_by_chat_and_author, \
+    append_document_to_message
 from api.dao.engine import async_session_maker
 from api.utils.split import split_string_randomly
 
@@ -22,7 +23,7 @@ socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3001", "http://localhost", "https://helper-modal-frontend.vercel.app/",
-                   "http://localhost:3000"],
+                   "http://localhost:3000", "https://helper-operator-frontend.vercel.app/"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -104,57 +105,88 @@ async def send_message(sid, data):
                 chat_id=data['issueId'],
             )
             await localSession.commit()
-            async with websockets.connect("ws://188.225.34.42:8881/chat_stream") as ws:
-                await ws.send(
-                    json.dumps(
-                        {
-                            "question": data['text'],
-                            "is_short": data['isShortAnswer'],
-                        }
-                    )
+        async with websockets.connect("ws://188.225.34.42:8881/chat_stream") as ws:
+            await ws.send(
+                json.dumps(
+                    {
+                        "question": data['text'],
+                        "is_short": data['isShortAnswer'],
+                    }
                 )
-                print("sended")
-                async for message in ws:
-                    try:
-                        print(message)
-                        ai_answer = json.loads(message)
-                        if ai_answer['event'] == '[END]':
-                            break
-                        if ai_answer['event'] == '[OPERATOR]':
-                            await add_and_ping_assistant_request(
-                                user_id=data['authorId'],
-                                chat_id=data['issueId'],
-                            )
+            )
+            is_documents_sent = False
+            async for message in ws:
+                try:
+                    print(message)
+                    ai_answer = json.loads(message)
+                    if not is_documents_sent:
+                        is_documents_sent = True
                         ai_created_at = await get_message_created_at(
                             localSession,
                             user_id=data['authorId'],
                             chat_id=data['issueId'],
                             message_id=message_id,
                         ),
-                        await sio.emit(
-                            "messageTextPart",
-                            {
-                                "text": ai_answer["event"],
-                                "id": message_id,
-                                "documents": [],
-                                "createdAt": ai_created_at[-1],
-                                "issueId": data['issueId'],
-                                "authorId": data['authorId'],
-                                "role": "AI",
-                            },
-                            room=data['authorId'],
-                        )
                         async with async_session_maker() as localSession:
-                            await append_text_to_message(
+                            documents = await append_document_to_message(
                                 localSession,
                                 user_id=data['authorId'],
                                 chat_id=data['issueId'],
                                 message_id=message_id,
-                                new_text=ai_answer['event'],
+                                ai_message=ai_answer,
+                            )
+                            await sio.emit(
+                                "messageTextPart",
+                                {
+                                    "text": "",
+                                    "id": message_id,
+                                    "documents": documents,
+                                    "createdAt": ai_created_at[-1],
+                                    "issueId": data['issueId'],
+                                    "authorId": data['authorId'],
+                                    "role": "AI",
+                                },
+                                room=data['authorId'],
                             )
                             await localSession.commit()
-                    except json.JSONDecodeError:
-                        print(f"json parse error: {message}")
+                        pass
+                    if ai_answer['event'] == '[END]':
+                        break
+                    if ai_answer['event'] == '[OPERATOR]':
+                        await add_and_ping_assistant_request(
+                            user_id=data['authorId'],
+                            chat_id=data['issueId'],
+                        )
+                    ai_created_at = await get_message_created_at(
+                        localSession,
+                        user_id=data['authorId'],
+                        chat_id=data['issueId'],
+                        message_id=message_id,
+                    ),
+                    await sio.emit(
+                        "messageTextPart",
+                        {
+                            "text": ai_answer["event"],
+                            "id": message_id,
+                            "documents": [],
+                            "createdAt": ai_created_at[-1],
+                            "issueId": data['issueId'],
+                            "authorId": data['authorId'],
+                            "role": "AI",
+                        },
+                        room=data['authorId'],
+                    )
+                    async with async_session_maker() as localSession:
+                        await append_to_message(
+                            localSession,
+                            user_id=data['authorId'],
+                            chat_id=data['issueId'],
+                            message_id=message_id,
+                            new_text=ai_answer['event'],
+                        )
+                        await localSession.commit()
+                except json.JSONDecodeError:
+                    print(f"json parse error: {message}")
 
     if 'user' == data['role']:
         asyncio.create_task(sendMessageParts())
