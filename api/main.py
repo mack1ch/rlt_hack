@@ -20,7 +20,8 @@ socket_app = socketio.ASGIApp(sio, other_asgi_app=app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3001", "http://localhost", "https://helper-modal-frontend.vercel.app/",
-                   "http://localhost:3000", "https://helper-operator-frontend.vercel.app/"],
+                   "http://localhost:3000", "https://helper-operator-frontend.vercel.app/",
+                   "https://helper-modal.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
