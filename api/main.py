@@ -12,6 +12,7 @@ from api.dao.chat import save_bot_chat_message, append_to_message, \
     append_document_to_message, update_user_reaction, get_question_stats
 from api.dao.engine import async_session_maker
 from api.dto.MessageRateDto import MessageRateDto
+from api.metrics.issue_summary import get_issues_summary, get_issues_questions_response
 
 sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 app = FastAPI()
@@ -273,3 +274,11 @@ async def clusters_statistic():
     async with async_session_maker() as session:
         stats = await get_question_stats(session)
     return stats
+
+@app.get("/get_issue_summary")
+async def get_issue_summary():
+    return await get_issues_summary()
+
+@app.get("/get_question_summary")
+async def get_question_summary():
+    return await get_issues_questions_response()

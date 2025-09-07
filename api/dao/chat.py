@@ -2,17 +2,17 @@ import uuid
 from collections import defaultdict
 from datetime import datetime
 from typing import Any, Optional, List, Dict
+from uuid import uuid4
 
-from sqlalchemy import Column, String, DateTime, select
+from sqlalchemy import Column, String, DateTime, select, func, and_
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import Column, String, DateTime, select, func, case, and_
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql import true
 
 from api.dao.Base import Base
-from api.utils.convert_documents_from_ai_message import convert_documents_from_ai_message
 from api.dao.assistantRequest import AssistantRequest
+from api.utils.convert_documents_from_ai_message import convert_documents_from_ai_message
 
 
 class Chat(Base):
@@ -252,14 +252,23 @@ async def get_messages_by_author(session: AsyncSession, author_id: str):
     return format_chat_messages(messages, author_id)
 
 
-async def get_message_by_chat_and_author(
+async def get_raw_messages_by_chat_and_author(
         session: AsyncSession,
         author_id: str,
         chat_id: str,
 ):
     stmt = select(Chat).where(Chat.user_id == author_id, Chat.chat_id == chat_id).order_by(Chat.created_at.asc())
     result = await session.execute(stmt)
-    return format_chat_messages(result.scalars().all(), author_id)[-1]
+    return result.scalars().all()
+
+
+async def get_message_by_chat_and_author(
+        session: AsyncSession,
+        author_id: str,
+        chat_id: str,
+):
+    res = await get_raw_messages_by_chat_and_author(session, author_id, chat_id)
+    return format_chat_messages(res, author_id)[-1]
 
 
 async def update_user_reaction(
@@ -276,3 +285,100 @@ async def update_user_reaction(
         return False
     chat.user_reaction = user_reaction
     session.add(chat)
+
+
+async def get_issue_stats_data(
+        session: AsyncSession,
+        author_id: str,
+        chat_id: str,
+):
+    stmt = select(Chat).where(Chat.user_id == author_id, Chat.chat_id == chat_id)
+    result = await session.execute(stmt)
+    messages = result.scalars().all()
+    return messages
+
+
+async def get_unique_issue_chats(session: AsyncSession):
+    stmt = (
+        select(Chat.user_id, Chat.chat_id)
+        .distinct()
+    )
+
+    result = await session.execute(stmt)
+    return [
+        {
+            "user_id": user_id,
+            "chat_id": chat_id,
+        }
+        for user_id, chat_id in result.all()
+    ]
+
+
+async def build_issue_sammary(session: AsyncSession, chat_info):
+    res: list[Chat] = await get_raw_messages_by_chat_and_author(session, chat_info['user_id'], chat_info['chat_id'])
+    grouping = []
+    for r in res:
+        if r.message_type == 'question' and r.message_sender == 'user':
+            grouping.append({})
+            grouping[-1]['id'] = r.message_id
+            grouping[-1]['text'] = r.message_text
+            grouping[-1]['isCorrect'] = True
+            grouping[-1]['createdAt'] = r.created_at.isoformat()
+        else:
+            if r.message_sender == 'AI':
+                grouping[-1]['aiAnswer'] = r.message_text
+            else:
+                grouping[-1]['userAnswer'] = r.message_text
+            if r.attached_documents is not None:
+                grouping[-1]['attachments'] = list(
+                    map(
+                        map_attachment,
+                        r.attached_documents
+                    )
+                )
+            if r.user_reaction == 'dislike':
+                grouping[-1]['isCorrect'] = False
+    return grouping
+
+
+def map_attachment(x):
+    is_pdf = "page" in x
+    r = {
+        "id": str(uuid4())
+    }
+    if is_pdf:
+        r["type"] = "pdf"
+        r["url"] = x["fileLink"]
+        r["title"] = x["title"]
+    else:
+        r["type"] = "link"
+        r["url"] = x["link"]
+    return r
+
+
+async def build_questions_count(session: AsyncSession, chat_info):
+    user_id = chat_info['user_id']
+    chat_id = chat_info['chat_id']
+    created, updated = await get_min_and_max_created_date(session, user_id, chat_id)
+    count = await get_messages_count(session, user_id, chat_id)
+    return {
+        "issueId": chat_id,
+        "authorId": user_id,
+        "createdAt": created,
+        "updatedAt": updated,
+        "messagesCount": count,
+        "questions": await build_issue_sammary(session, chat_info),
+    }
+
+
+async def get_min_and_max_created_date(session: AsyncSession, user_id, chat_id):
+    stmt = (select(func.min(Chat.created_at), func.max(Chat.created_at))
+            .where(Chat.user_id == user_id, Chat.chat_id == chat_id))
+    result = await session.execute(stmt)
+    return result.one_or_none()
+
+
+async def get_messages_count(session: AsyncSession, user_id, chat_id):
+    stmt = select(func.count(Chat.message_id)).where(Chat.user_id == user_id, Chat.chat_id == chat_id)
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
