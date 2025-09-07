@@ -245,12 +245,12 @@ async def chat_history(
         return await get_message_by_chat_and_author(session, authorId, issueId)
 
 
-@app.get("/delete_assistant_request")
+@app.delete("/delete_assistant_request")
 async def add_new_assistant_request(
         authorId: str = Query(description="ID автора"),
         issueId: str = Query(description="Id вопроса")
 ):
-    with async_session_maker() as session:
+    async with async_session_maker() as session:
         await delete_assistant_request(session, authorId, issueId)
         await session.commit()
 
